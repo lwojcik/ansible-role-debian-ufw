@@ -186,6 +186,12 @@ def main():
     # to, and it cannot insert into an empty list. Insert where the list starts, or append.
     for rule in (r for r in missing if r.first):
         lines = added()
+        # "insert" skips a rule that exists and leaves its comment, so it would be added again on every
+        # run. Adding it the plain way updates the comment where the rule stands.
+        spec = "ufw " + " ".join(rule.arguments())
+        if any(COMMENT.sub("", line) == spec for line in lines):
+            ufw(*rule.arguments(), "comment", rule.key)
+            continue
         mine = family(" ".join(rule.arguments()))
         v4 = sum(1 for line in lines if family(line) in ("4", "both"))
         v6 = sum(1 for line in lines if family(line) in ("6", "both"))
