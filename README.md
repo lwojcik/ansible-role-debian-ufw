@@ -1,5 +1,7 @@
 # lwojcik.debian_ufw
 
+[![CircleCI](https://dl.circleci.com/status-badge/img/circleci/V1dwBRtheV4cbV1fcyMadH/P1SGszayUtaeQcGRcdQD1P/tree/main.svg?style=shield)](https://dl.circleci.com/status-badge/redirect/circleci/V1dwBRtheV4cbV1fcyMadH/P1SGszayUtaeQcGRcdQD1P/tree/main)
+
 Sets up Debian's [ufw](https://wiki.debian.org/Uncomplicated%20Firewall%20%28ufw%29) firewall from lists of trusted IPs and open ports. It keeps the rules in step with your lists, so an address or port you remove is closed again.
 
 Supported and tested: Debian 13 (trixie), ansible-core 2.21 or newer.
