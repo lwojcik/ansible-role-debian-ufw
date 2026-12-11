@@ -50,6 +50,7 @@
 
     - name: Add the rules
       ufw_managed_rules:
+        prefix: "{{ ufw_comment_prefix }}"
         owner: main
         rules: "{{ ufw_main_rules }}"
 

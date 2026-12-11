@@ -19,5 +19,6 @@
 
     - name: Set the rules of the list
       ufw_managed_rules:
+        prefix: "{{ ufw_comment_prefix }}"
         owner: "list-{{ ufw_allow_name }}"
         rules: "{{ ufw_allow_rules }}"

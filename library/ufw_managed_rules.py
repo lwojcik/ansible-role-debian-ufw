@@ -14,11 +14,15 @@ DOCUMENTATION = r"""
 module: ufw_managed_rules
 short_description: Keep a named list of ufw rules in step with a wanted list
 description:
-  - Every rule it adds carries the comment C(lwojcik:<owner>:...), which is how it finds its own rules
+  - Every rule it adds carries the comment C(<prefix>:<owner>:...), which is how it finds its own rules
     again. Rules without such a comment, and those of other owners, are never touched.
   - Rules that are wanted and missing are added first, then rules that are no longer wanted are deleted,
     so a rule that stays is never absent for a moment.
 options:
+  prefix:
+    description: Starts the comment of every rule; letters, digits, C(_) and C(-).
+    type: str
+    required: true
   owner:
     description: Names the list; letters, digits, C(_) and C(-).
     type: str
@@ -52,7 +56,6 @@ options:
         default: false
 """
 
-PREFIX = "lwojcik"
 COMMENT = re.compile(r" comment '([^']*)'$")
 ADDRESS = re.compile(r"\b(?:from|to) (\S+)")
 NAME = re.compile(r"^[A-Za-z0-9_-]+$")
@@ -60,13 +63,14 @@ PORT = re.compile(r"^[0-9]{1,5}(:[0-9]{1,5})?$")
 
 
 class Rule:
-    def __init__(self, spec: dict, owner: str):
+    def __init__(self, spec: dict, prefix: str, owner: str):
         self.rule = spec.get("rule") or "allow"
         self.direction = spec.get("direction") or "in"
         self.port = str(spec["port"]) if spec.get("port") not in (None, "") else ""
         self.proto = spec.get("proto") or ""
         self.from_ip = spec.get("from_ip") or ""
         self.first = bool(spec.get("first"))
+        self.prefix = prefix
         self.owner = owner
         self.check()
 
@@ -98,7 +102,7 @@ class Rule:
     @property
     def key(self) -> str:
         parts = [self.rule, self.direction, self.proto or "-", self.port or "-", self.from_ip or "-"]
-        return f"{PREFIX}:{self.owner}:" + ":".join(parts)
+        return f"{self.prefix}:{self.owner}:" + ":".join(parts)
 
     def arguments(self) -> list[str]:
         args = [self.rule]
@@ -127,16 +131,20 @@ def family(spec: str) -> str:
 def main():
     module = AnsibleModule(
         argument_spec={
+            "prefix": {"type": "str", "required": True},
             "owner": {"type": "str", "required": True},
             "rules": {"type": "list", "elements": "dict", "required": True},
         },
         supports_check_mode=True,
     )
+    prefix = module.params["prefix"]
     owner = module.params["owner"]
+    if not NAME.match(prefix):
+        module.fail_json(msg="prefix may hold only letters, digits, '_' and '-'")
     if not NAME.match(owner):
         module.fail_json(msg="owner may hold only letters, digits, '_' and '-'")
     try:
-        wanted = [Rule(spec, owner) for spec in module.params["rules"]]
+        wanted = [Rule(spec, prefix, owner) for spec in module.params["rules"]]
     except (ValueError, KeyError) as error:
         module.fail_json(msg=f"Bad rule: {error}")
     keys = [rule.key for rule in wanted]
@@ -160,7 +168,7 @@ def main():
         mine = {}
         for line in lines:
             found = COMMENT.search(line)
-            if found and found.group(1).startswith(f"{PREFIX}:{owner}:"):
+            if found and found.group(1).startswith(f"{prefix}:{owner}:"):
                 mine[found.group(1)] = line
         return mine
 
