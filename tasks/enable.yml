@@ -1,0 +1,32 @@
+---
+- name: Check whether ufw is on
+  ansible.builtin.command:
+    argv: [ufw, status]
+  register: ufw_status
+  changed_when: false
+
+# The rules are in place before this, so SSH is allowed from the first moment.
+- name: Turn ufw on
+  ansible.builtin.command:
+    argv: [ufw, --force, enable]
+  when: "'Status: active' not in ufw_status.stdout"
+  changed_when: true
+
+- name: Load the changed settings
+  ansible.builtin.command:
+    argv: [ufw, reload]
+  when:
+    - "'Status: active' in ufw_status.stdout"
+    - >-
+      ufw_policy is changed or ufw_log is changed or ufw_raw_before is changed
+      or ufw_raw_chain is changed or ufw_raw_docker is changed
+  changed_when: true
+
+# ufw reload leaves chains it does not declare alone, so rules from an earlier ufw_docker: true stay.
+- name: Empty Docker's chain when it is no longer managed
+  ansible.builtin.command:
+    argv: [iptables, -F, DOCKER-USER]
+  register: ufw_docker_flush
+  when: ufw_raw_docker is changed and not ufw_docker | bool
+  changed_when: ufw_docker_flush.rc == 0
+  failed_when: ufw_docker_flush.rc not in [0, 1]

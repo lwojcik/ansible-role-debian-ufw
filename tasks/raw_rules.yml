@@ -1,0 +1,28 @@
+---
+# before.rules is ufw's own file for rules that come before the ones added with the ufw command.
+- name: Block the metadata service, and let ICMP out when outgoing traffic is denied
+  ansible.builtin.blockinfile:
+    path: /etc/ufw/before.rules
+    insertafter: '^-A ufw-before-output -o lo -j ACCEPT$'
+    marker: "# {mark} lwojcik.debian_ufw"
+    block: "{{ lookup('ansible.builtin.template', 'before-rules.j2') }}"
+    state: "{{ 'present' if (ufw_block_metadata | bool or ufw_default_outgoing != 'allow') else 'absent' }}"
+  register: ufw_raw_before
+
+- name: Declare Docker's chain
+  ansible.builtin.blockinfile:
+    path: /etc/ufw/before.rules
+    insertafter: '^:ufw-before-forward - \[0:0\]$'
+    marker: "# {mark} lwojcik.debian_ufw Docker chain"
+    block: ":DOCKER-USER - [0:0]"
+    state: "{{ 'present' if ufw_docker | bool else 'absent' }}"
+  register: ufw_raw_chain
+
+- name: Fill Docker's chain
+  ansible.builtin.blockinfile:
+    path: /etc/ufw/before.rules
+    insertbefore: '^COMMIT$'
+    marker: "# {mark} lwojcik.debian_ufw Docker rules"
+    block: "{{ lookup('ansible.builtin.template', 'docker-user.j2') }}"
+    state: "{{ 'present' if ufw_docker | bool else 'absent' }}"
+  register: ufw_raw_docker

@@ -1,0 +1,10 @@
+# Docker runs every forwarded packet through this chain first.
+{% if ufw_block_metadata | bool %}
+-A DOCKER-USER -d 169.254.169.254 -j DROP
+{% endif %}
+-A DOCKER-USER -m conntrack --ctstate RELATED,ESTABLISHED -j RETURN
+-A DOCKER-USER -i docker0 -j RETURN
+-A DOCKER-USER -i br-+ -j RETURN
+# Anything else is new traffic from outside into a container.
+-A DOCKER-USER -m conntrack --ctstate NEW -j DROP
+-A DOCKER-USER -j RETURN

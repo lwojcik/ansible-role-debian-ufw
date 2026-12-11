@@ -1,0 +1,8 @@
+{% if ufw_block_metadata | bool %}
+# The provider's metadata service is for root (cloud-init) only.
+-A ufw-before-output -d 169.254.169.254 -m owner ! --uid-owner 0 -j DROP
+{% endif %}
+{% if ufw_default_outgoing != 'allow' %}
+# ufw only lets IPv6 ICMP out by default; ping and path MTU discovery need IPv4 ICMP too.
+-A ufw-before-output -p icmp -j ACCEPT
+{% endif %}

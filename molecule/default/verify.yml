@@ -1,0 +1,152 @@
+---
+- name: Verify
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Read the firewall
+      ansible.builtin.shell: |
+        ufw status verbose
+        echo ---
+        ufw status numbered
+        echo ---
+        iptables -S ufw-before-output
+      register: first
+      changed_when: false
+
+    - name: Assert that the firewall is on and its rules are in order
+      ansible.builtin.assert:
+        that:
+          - first.stdout is search('Status:\s+active')
+          - first.stdout is search('Logging:\s+off')
+          - first.stdout is search('Default:\s+deny \(incoming\), allow \(outgoing\), deny \(routed\)')
+          # Trusted addresses come before the rate limit, in both lists.
+          - first.stdout is search('\[ ?1\] Anywhere\s+ALLOW IN\s+203\.0\.113\.5')
+          - first.stdout is search('\[ ?[0-9]+\] Anywhere \(v6\)\s+ALLOW IN\s+2001:db8::5')
+          - first.stdout is search('59312/tcp\s+LIMIT IN')
+          - first.stdout is search('443/tcp\s+ALLOW IN')
+          - first.stdout is search('80/tcp\s+ALLOW IN')
+          - first.stdout is search('8000:8100/udp\s+ALLOW IN')
+          - first.stdout is search('5432/tcp\s+ALLOW IN\s+198\.51\.100\.0/24')
+          - first.stdout is search('-A ufw-before-output -d 169\.254\.169\.254/32 -m owner ! --uid-owner 0 -j DROP')
+
+    - name: Assert that every trusted address comes before the rate limit
+      ansible.builtin.shell: |
+        set -o pipefail
+        v4=$(ufw status numbered | grep -n '203.0.113.5' | head -1 | cut -d: -f1)
+        limit=$(ufw status numbered | grep -n '59312/tcp ' | head -1 | cut -d: -f1)
+        v6t=$(ufw status numbered | grep -n '2001:db8::5' | head -1 | cut -d: -f1)
+        v6l=$(ufw status numbered | grep -n '59312/tcp (v6)' | head -1 | cut -d: -f1)
+        [ "$v4" -lt "$limit" ] && [ "$v6t" -lt "$v6l" ]
+      args:
+        executable: /bin/bash
+      changed_when: false
+
+    - name: Change the main lists, and empty the other
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [198.51.100.7]
+        ufw_limit_tcp_ports: [22, 59312]
+        ufw_allow_tcp_ports: []
+        ufw_logging: "off"
+        ufw_block_metadata: true
+
+    - name: Read the firewall again
+      ansible.builtin.command: ufw status numbered
+      register: second
+      changed_when: false
+
+    - name: Assert that old rules are gone, new ones are in, and the other list is left alone
+      ansible.builtin.assert:
+        that:
+          - second.stdout is not search('203\.0\.113\.5')
+          - second.stdout is not search('2001:db8::5')
+          - second.stdout is not search('443/tcp')
+          - second.stdout is search('198\.51\.100\.7')
+          - second.stdout is search('22/tcp\s+LIMIT IN')
+          - second.stdout is search('59312/tcp\s+LIMIT IN')
+          - second.stdout is search('80/tcp\s+ALLOW IN')
+          - second.stdout is search('5432/tcp')
+
+    - name: Empty the web list
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+        tasks_from: allow
+      vars:
+        ufw_allow_name: web
+        ufw_allow_rules: []
+
+    - name: Read the firewall once more
+      ansible.builtin.command: ufw status numbered
+      register: third
+      changed_when: false
+
+    - name: Assert that only the web list went
+      ansible.builtin.assert:
+        that:
+          - third.stdout is not search('80/tcp|8000:8100|5432')
+          - third.stdout is search('22/tcp\s+LIMIT IN')
+
+    - name: Deny outgoing traffic and set up Docker
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [198.51.100.7]
+        ufw_limit_tcp_ports: [22]
+        ufw_default_outgoing: deny
+        ufw_allow_out_tcp_ports: [443]
+        ufw_allow_out_udp_ports: [53]
+        ufw_logging: low
+        ufw_block_metadata: false
+        ufw_docker: true
+
+    - name: Read the firewall with egress filtering
+      ansible.builtin.shell: |
+        ufw status verbose
+        echo ---
+        iptables -S ufw-before-output
+        echo ---
+        iptables -S DOCKER-USER
+      register: egress
+      changed_when: false
+
+    - name: Assert the outgoing rules, the logging, and Docker's rules
+      ansible.builtin.assert:
+        that:
+          - egress.stdout is search('Logging:\s+on \(low\)')
+          - egress.stdout is search('deny \(outgoing\)')
+          - egress.stdout is search('443/tcp\s+ALLOW OUT')
+          - egress.stdout is search('53/udp\s+ALLOW OUT')
+          - egress.stdout is search('67/udp\s+ALLOW OUT')
+          - egress.stdout is search('547/udp\s+ALLOW OUT')
+          - egress.stdout is search('-A ufw-before-output -p icmp -j ACCEPT')
+          - egress.stdout is not search('169\.254\.169\.254/32 -m owner')
+          - egress.stdout is search('-A DOCKER-USER -i docker0 -j RETURN')
+          - egress.stdout is search('-A DOCKER-USER -m conntrack --ctstate NEW -j DROP')
+          # No metadata block, so none in Docker's chain either.
+          - egress.stdout is not search('-A DOCKER-USER -d 169')
+
+    - name: Go back to ufw's own defaults
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [198.51.100.7]
+        ufw_limit_tcp_ports: [22]
+
+    - name: Read the firewall for the last time
+      ansible.builtin.shell: |
+        ufw status verbose
+        echo ---
+        iptables -S ufw-before-output
+        echo ---
+        iptables -S DOCKER-USER
+      register: last
+      changed_when: false
+
+    - name: Assert that it is as it was
+      ansible.builtin.assert:
+        that:
+          - last.stdout is search('allow \(outgoing\)')
+          - last.stdout is not search('ALLOW OUT')
+          - last.stdout is not search('-p icmp -j ACCEPT')
+          - last.stdout is not search('DOCKER-USER -i docker0')

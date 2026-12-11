@@ -1,0 +1,60 @@
+---
+- name: Set up ufw
+  when: ufw_enabled | bool
+  block:
+    - name: Gather the facts needed to check the system
+      ansible.builtin.setup:
+        gather_subset: [min]
+      when: ansible_facts.os_family is not defined
+
+    - name: Check that this is a Debian system
+      ansible.builtin.assert:
+        that: ansible_facts.os_family == 'Debian'
+        fail_msg: This role supports Debian only.
+        quiet: true
+
+    - name: Install ufw
+      ansible.builtin.apt:
+        name: ufw
+        state: present
+        install_recommends: false
+
+    - name: Set the policies and the log level
+      ansible.builtin.include_tasks: policy.yml
+
+    - name: List the rules
+      ansible.builtin.set_fact:
+        ufw_main_rules: |-
+          {% set rules = [] %}
+          {% for port in ufw_limit_tcp_ports %}
+          {% set _ = rules.append({'rule': 'limit', 'port': port | string, 'proto': 'tcp'}) %}
+          {% endfor %}
+          {% for port in ufw_allow_tcp_ports %}
+          {% set _ = rules.append({'port': port | string, 'proto': 'tcp'}) %}
+          {% endfor %}
+          {% for port in ufw_allow_udp_ports %}
+          {% set _ = rules.append({'port': port | string, 'proto': 'udp'}) %}
+          {% endfor %}
+          {% if ufw_default_outgoing != 'allow' %}
+          {% for port in ufw_allow_out_tcp_ports %}
+          {% set _ = rules.append({'direction': 'out', 'port': port | string, 'proto': 'tcp'}) %}
+          {% endfor %}
+          {% for port in ufw_allow_out_udp_ports + [67, 547] %}
+          {% set _ = rules.append({'direction': 'out', 'port': port | string, 'proto': 'udp'}) %}
+          {% endfor %}
+          {% endif %}
+          {% for ip in ufw_trusted_ips %}
+          {% set _ = rules.append({'from_ip': ip, 'first': true}) %}
+          {% endfor %}
+          {{ rules }}
+
+    - name: Add the rules
+      ufw_managed_rules:
+        owner: main
+        rules: "{{ ufw_main_rules }}"
+
+    - name: Set the rules ufw cannot express
+      ansible.builtin.include_tasks: raw_rules.yml
+
+    - name: Turn the firewall on
+      ansible.builtin.include_tasks: enable.yml

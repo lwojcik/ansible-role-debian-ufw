@@ -1,0 +1,120 @@
+---
+# Settings the role must refuse. tests/molecule.sh runs this outside the JUnit report, which would
+# list the role's refusals as failed tests.
+- name: Refuse settings that cannot work
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Try a policy that does not exist
+      block:
+        - name: Use a policy that does not exist
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+          vars:
+            ufw_default_incoming: maybe
+      rescue:
+        - name: Note that a policy that does not exist was refused
+          ansible.builtin.set_fact:
+            refused_1: true
+
+    - name: Try a log level that does not exist
+      block:
+        - name: Use a log level that does not exist
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+          vars:
+            ufw_logging: loud
+      rescue:
+        - name: Note that a log level that does not exist was refused
+          ansible.builtin.set_fact:
+            refused_2: true
+
+    - name: Try an address that is none
+      block:
+        - name: Use an address that is none
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+          vars:
+            ufw_trusted_ips: ["not an address"]
+      rescue:
+        - name: Note that an address that is none was refused
+          ansible.builtin.set_fact:
+            refused_3: true
+
+    - name: Try a port that is a word
+      block:
+        - name: Use a port that is a word
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+          vars:
+            ufw_limit_tcp_ports: [ssh]
+      rescue:
+        - name: Note that a port that is a word was refused
+          ansible.builtin.set_fact:
+            refused_4: true
+
+    - name: Try a port that is too big
+      block:
+        - name: Use a port that is too big
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+          vars:
+            ufw_allow_tcp_ports: ["70000"]
+      rescue:
+        - name: Note that a port that is too big was refused
+          ansible.builtin.set_fact:
+            refused_5: true
+
+    - name: Try a list name with a space
+      block:
+        - name: Use a list name with a space
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+            tasks_from: allow
+          vars:
+            ufw_allow_name: bad name
+            ufw_allow_rules: [{port: 80}]
+      rescue:
+        - name: Note that a list name with a space was refused
+          ansible.builtin.set_fact:
+            refused_6: true
+
+    - name: Try a rule with no port and no address
+      block:
+        - name: Use a rule with no port and no address
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+            tasks_from: allow
+          vars:
+            ufw_allow_name: x
+            ufw_allow_rules: [{rule: allow}]
+      rescue:
+        - name: Note that a rule with no port and no address was refused
+          ansible.builtin.set_fact:
+            refused_7: true
+
+    - name: Try a rate limit on UDP
+      block:
+        - name: Use a rate limit on UDP
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+            tasks_from: allow
+          vars:
+            ufw_allow_name: x
+            ufw_allow_rules: [{rule: limit, port: 53, proto: udp}]
+      rescue:
+        - name: Note that a rate limit on UDP was refused
+          ansible.builtin.set_fact:
+            refused_8: true
+
+    - name: Assert that all eight were refused
+      ansible.builtin.assert:
+        that:
+          - refused_1 | default(false)
+          - refused_2 | default(false)
+          - refused_3 | default(false)
+          - refused_4 | default(false)
+          - refused_5 | default(false)
+          - refused_6 | default(false)
+          - refused_7 | default(false)
+          - refused_8 | default(false)

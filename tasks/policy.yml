@@ -1,0 +1,29 @@
+---
+- name: Check the policies and the log level
+  ansible.builtin.assert:
+    that:
+      - ufw_default_incoming in ['allow', 'deny', 'reject']
+      - ufw_default_outgoing in ['allow', 'deny', 'reject']
+      - ufw_default_routed in ['allow', 'deny', 'reject']
+      - ufw_logging in ['', 'off', 'low', 'medium', 'high', 'full']
+    fail_msg: The policies are allow, deny or reject, and ufw_logging is off, low, medium, high or full.
+    quiet: true
+
+- name: Set the default policies
+  ansible.builtin.lineinfile:
+    path: /etc/default/ufw
+    regexp: "^{{ item.name }}="
+    line: '{{ item.name }}="{{ {"allow": "ACCEPT", "deny": "DROP", "reject": "REJECT"}[item.policy] }}"'
+  loop:
+    - {name: DEFAULT_INPUT_POLICY, policy: "{{ ufw_default_incoming }}"}
+    - {name: DEFAULT_OUTPUT_POLICY, policy: "{{ ufw_default_outgoing }}"}
+    - {name: DEFAULT_FORWARD_POLICY, policy: "{{ ufw_default_routed }}"}
+  register: ufw_policy
+
+- name: Set what ufw logs
+  ansible.builtin.lineinfile:
+    path: /etc/ufw/ufw.conf
+    regexp: '^LOGLEVEL='
+    line: "LOGLEVEL={{ ufw_logging }}"
+  register: ufw_log
+  when: ufw_logging | length > 0

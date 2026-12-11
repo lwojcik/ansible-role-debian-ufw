@@ -1,0 +1,100 @@
+argument_specs:
+  main:
+    short_description: Install ufw and set its policies and lists of trusted IPs and ports.
+    options:
+      ufw_enabled:
+        type: bool
+        description: false makes every entry point of this role do nothing.
+        default: true
+      ufw_default_incoming:
+        type: str
+        description: ufw's default for incoming traffic.
+        choices: [allow, deny, reject]
+        default: deny
+      ufw_default_outgoing:
+        type: str
+        description: ufw's default for outgoing traffic.
+        choices: [allow, deny, reject]
+        default: allow
+      ufw_default_routed:
+        type: str
+        description: ufw's default for routed (forwarded) traffic.
+        choices: [allow, deny, reject]
+        default: deny
+      ufw_logging:
+        type: str
+        description: What ufw logs to the kernel log. Empty keeps ufw's setting.
+        choices: ["", "off", low, medium, high, full]
+        default: ""
+      ufw_trusted_ips:
+        type: list
+        elements: str
+        description: Addresses or networks allowed on every port, and never rate limited.
+        default: []
+      ufw_limit_tcp_ports:
+        type: list
+        elements: str
+        description: TCP ports with ufw's rate limit, meant for SSH.
+        default: []
+      ufw_allow_tcp_ports:
+        type: list
+        elements: str
+        description: TCP ports open to everyone.
+        default: []
+      ufw_allow_udp_ports:
+        type: list
+        elements: str
+        description: UDP ports open to everyone.
+        default: []
+      ufw_allow_out_tcp_ports:
+        type: list
+        elements: str
+        description: Outgoing TCP ports, for ufw_default_outgoing deny.
+        default: []
+      ufw_allow_out_udp_ports:
+        type: list
+        elements: str
+        description: Outgoing UDP ports, for ufw_default_outgoing deny.
+        default: []
+      ufw_block_metadata:
+        type: bool
+        description: Block the provider's metadata service (169.254.169.254) for everyone except root.
+        default: false
+      ufw_docker:
+        type: bool
+        description: Make ufw and Docker work together; new traffic from outside into containers is dropped.
+        default: false
+  allow:
+    short_description: Add a named list of rules. Does nothing if main has not run.
+    options:
+      ufw_enabled:
+        type: bool
+        description: false makes every entry point of this role do nothing.
+        default: true
+      ufw_allow_name:
+        type: str
+        description: Names the list; letters, digits, "_" and "-". Rules are removed from the list only.
+        required: true
+      ufw_allow_rules:
+        type: list
+        elements: dict
+        description: >-
+          The rules, each with a port and/or from_ip, and optionally rule (allow or limit), direction
+          (in or out) and proto (tcp or udp). An empty list removes the list.
+        required: true
+        options:
+          rule:
+            type: str
+            choices: [allow, limit]
+            default: allow
+          direction:
+            type: str
+            choices: [in, out]
+            default: in
+          port:
+            type: str
+          proto:
+            type: str
+            choices: [tcp, udp]
+          from_ip:
+            type: str

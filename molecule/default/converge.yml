@@ -1,0 +1,30 @@
+---
+- name: Converge
+  hosts: all
+  gather_facts: false
+  tasks:
+    - name: Update the package lists
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 3600
+
+    - name: Set up ufw
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [203.0.113.5, "2001:db8::5"]
+        ufw_limit_tcp_ports: [59312]
+        ufw_allow_tcp_ports: [443]
+        ufw_logging: "off"
+        ufw_block_metadata: true
+
+    - name: Open some more ports
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+        tasks_from: allow
+      vars:
+        ufw_allow_name: web
+        ufw_allow_rules:
+          - {port: 80, proto: tcp}
+          - {port: "8000:8100", proto: udp}
+          - {from_ip: 198.51.100.0/24, port: 5432, proto: tcp}

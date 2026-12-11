@@ -1,0 +1,40 @@
+---
+# false makes every entry point do nothing.
+ufw_enabled: true
+
+# ufw's default policies: allow, deny or reject. These are ufw's own defaults.
+ufw_default_incoming: deny
+ufw_default_outgoing: allow
+ufw_default_routed: deny
+
+# What ufw writes to the kernel log: off, low, medium, high or full. Empty keeps ufw's setting
+# (low), which logs every blocked packet, so a server on the internet logs a lot.
+ufw_logging: ""
+
+# Addresses or networks allowed on every port, and never rate limited.
+ufw_trusted_ips: []
+
+# TCP ports with ufw's rate limit: an IP that opens 6 new connections within 30 seconds is blocked
+# for the next 30. Meant for SSH. Trusted IPs are never limited.
+ufw_limit_tcp_ports: []
+
+# Ports open to everyone. A port may be a range such as "8000:8100".
+ufw_allow_tcp_ports: []
+ufw_allow_udp_ports: []
+
+# Outgoing ports, for ufw_default_outgoing: deny. DHCP and ICMP are allowed out as well then.
+ufw_allow_out_tcp_ports: []
+ufw_allow_out_udp_ports: []
+
+# Block the provider's metadata service (169.254.169.254) for everyone except root, so a
+# compromised app can't read cloud credentials or user data. root (cloud-init) still can.
+ufw_block_metadata: false
+
+# Make ufw and Docker work together. Containers reach the network, but new traffic from outside into
+# a container is dropped, which Docker would otherwise let past ufw: publish ports on 127.0.0.1 and
+# put a reverse proxy in front. Run this role before Docker is installed.
+ufw_docker: false
+
+# For the "allow" entry point: a named list of rules. See the README.
+ufw_allow_name: ""
+ufw_allow_rules: []

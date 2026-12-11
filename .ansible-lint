@@ -1,0 +1,4 @@
+---
+skip_list:
+  # The variables are prefixed ufw_, after the tool, not debian_ufw_.
+  - var-naming[no-role-prefix]

@@ -1,0 +1,13 @@
+---
+galaxy_info:
+  role_name: debian_ufw
+  namespace: lwojcik
+  author: Łukasz Wójcik
+  description: Set up Debian's ufw firewall from lists of trusted IPs and ports, with an SSH rate limit, egress filtering and Docker support.
+  license: MIT
+  min_ansible_version: "2.21"
+  platforms:
+    - name: Debian
+      versions: [trixie]
+  galaxy_tags: [ufw, firewall, debian, security, hardening, docker]
+dependencies: []

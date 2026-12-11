@@ -1,0 +1,23 @@
+---
+- name: Check whether ufw is set up
+  ansible.builtin.stat:
+    path: /usr/sbin/ufw
+  register: ufw_installed
+  when: ufw_enabled | bool
+
+- name: Add or remove the list of rules
+  when:
+    - ufw_enabled | bool
+    - ufw_installed.stat.exists
+  block:
+    - name: Check the name
+      ansible.builtin.assert:
+        that:
+          - ufw_allow_name is match('^[A-Za-z0-9_-]+$')
+        fail_msg: ufw_allow_name may hold only letters, digits, "_" and "-".
+        quiet: true
+
+    - name: Set the rules of the list
+      ufw_managed_rules:
+        owner: "list-{{ ufw_allow_name }}"
+        rules: "{{ ufw_allow_rules }}"
