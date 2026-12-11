@@ -151,6 +151,29 @@
           - last.stdout is not search('-p icmp -j ACCEPT')
           - last.stdout is not search('DOCKER-USER -i docker0')
 
+    - name: Add a trusted address by hand, with another comment
+      ansible.builtin.command: ufw allow from 203.0.113.99 comment 'by hand'
+      changed_when: true
+
+    - name: Trust it with the role
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [198.51.100.7, 203.0.113.99]
+        ufw_limit_tcp_ports: [22]
+
+    - name: Read the rules
+      ansible.builtin.command: ufw show added
+      register: adopted
+      changed_when: false
+
+    - name: Assert that the rule has the role's comment and is there once
+      ansible.builtin.assert:
+        that:
+          - adopted.stdout is search("comment 'ansible:main:allow:in:-:-:203.0.113.99'")
+          - adopted.stdout is not search('by hand')
+          - adopted.stdout_lines | select('search', '203.0.113.99') | list | length == 1
+
     - name: Add a rule under the old prefix that is not wanted
       ansible.builtin.command: ufw allow 9999/tcp comment 'ansible:main:allow:in:tcp:9999:-'
       changed_when: true
