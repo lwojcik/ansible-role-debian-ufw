@@ -63,12 +63,15 @@ Run it with `become: true`. The rules are in place before ufw is turned on, so S
 | `ufw_allow_out_udp_ports` | `[]`    | `main`  | Outgoing UDP ports, for `ufw_default_outgoing: deny`. DHCP (67 and 547) is added.                                                                                   |
 | `ufw_block_metadata`      | `false` | `main`  | Blocks the provider's metadata service (169.254.169.254) for everyone except root, so a compromised app can't read cloud credentials or user data.                  |
 | `ufw_docker`              | `false` | `main`  | Makes ufw and Docker work together, see below. Run it before Docker is installed.                                                                                   |
+| `ufw_comment_prefix`      | `ansible` | all     | Starts the comment of every rule the role adds (see Rules). Letters, digits, `_` and `-`. |
 | `ufw_allow_name`          |         | `allow` | Required. Names a list, so it can be replaced or removed later. Letters, digits, `_` and `-`.                                                                       |
 | `ufw_allow_rules`         |         | `allow` | Required. The rules: each has a `port` and/or `from_ip`, and optionally `proto` (`tcp` or `udp`), `direction` (`in` or `out`) and `rule` (`allow` or `limit`). `[]` removes the list. |
 
 ## Rules
 
-Every rule the role adds has a comment starting with `lwojcik:`, which is how it finds its own rules again. Rules you added by hand, without that comment, are never touched.
+Every rule the role adds has a comment such as `ansible:main:allow:in:tcp:443:-`, which is how it finds its own rules again. Rules you added by hand, without that comment, are never touched. Set `ufw_comment_prefix` to change the first word.
+
+If you change the prefix on a server that has rules, the rules you still want get the new prefix. Rules that were no longer wanted are not removed: they keep the old prefix and are left alone, like rules you added by hand. Remove them with `ufw delete`.
 
 Each list owns its rules: `main` the ones from its variables, and every `allow` list the ones it was given. Rules that are wanted and missing are added first, and rules that are no longer wanted are removed after, so a rule that stays is never absent for a moment.
 

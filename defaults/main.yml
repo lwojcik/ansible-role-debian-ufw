@@ -35,6 +35,11 @@ ufw_block_metadata: false
 # put a reverse proxy in front. Run this role before Docker is installed.
 ufw_docker: false
 
+# Starts the comment of every rule the role adds (<prefix>:<list>:...), which is how it finds its own
+# rules again. Letters, digits, "_" and "-". After changing it, the rules you still want get the new
+# prefix; rules that were already unwanted keep the old one and are left alone.
+ufw_comment_prefix: ansible
+
 # For the "allow" entry point: a named list of rules. See the README.
 ufw_allow_name: ""
 ufw_allow_rules: []

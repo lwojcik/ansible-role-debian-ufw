@@ -64,6 +64,10 @@ argument_specs:
         type: bool
         description: Make ufw and Docker work together; new traffic from outside into containers is dropped.
         default: false
+      ufw_comment_prefix:
+        type: str
+        description: Starts the comment of every rule the role adds; letters, digits, "_" and "-".
+        default: ansible
   allow:
     short_description: Add a named list of rules. Does nothing if main has not run.
     options:
@@ -71,6 +75,10 @@ argument_specs:
         type: bool
         description: false makes every entry point of this role do nothing.
         default: true
+      ufw_comment_prefix:
+        type: str
+        description: Starts the comment of every rule the role adds; letters, digits, "_" and "-".
+        default: ansible
       ufw_allow_name:
         type: str
         description: Names the list; letters, digits, "_" and "-". Rules are removed from the list only.

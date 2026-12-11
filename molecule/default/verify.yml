@@ -150,3 +150,27 @@
           - last.stdout is not search('ALLOW OUT')
           - last.stdout is not search('-p icmp -j ACCEPT')
           - last.stdout is not search('DOCKER-USER -i docker0')
+
+    - name: Add a rule under the old prefix that is not wanted
+      ansible.builtin.command: ufw allow 9999/tcp comment 'ansible:main:allow:in:tcp:9999:-'
+      changed_when: true
+
+    - name: Use another prefix
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [198.51.100.7]
+        ufw_limit_tcp_ports: [22]
+        ufw_comment_prefix: corp
+
+    - name: Read the comments
+      ansible.builtin.command: ufw show added
+      register: prefixed
+      changed_when: false
+
+    - name: Assert that wanted rules got the new prefix, and the unwanted old one was left alone
+      ansible.builtin.assert:
+        that:
+          - prefixed.stdout is search("comment 'corp:main:limit:in:tcp:22:-'")
+          - prefixed.stdout is not search("comment 'ansible:main:limit")
+          - prefixed.stdout is search("comment 'ansible:main:allow:in:tcp:9999:-'")

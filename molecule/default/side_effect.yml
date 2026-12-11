@@ -107,7 +107,34 @@
           ansible.builtin.set_fact:
             refused_8: true
 
-    - name: Assert that all eight were refused
+    - name: Try a prefix with a colon
+      block:
+        - name: Use a prefix with a colon
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+          vars:
+            ufw_comment_prefix: "a:b"
+      rescue:
+        - name: Note that a prefix with a colon was refused
+          ansible.builtin.set_fact:
+            refused_9: true
+
+    - name: Try a prefix with a space
+      block:
+        - name: Use a prefix with a space
+          ansible.builtin.include_role:
+            name: lwojcik.debian_ufw
+            tasks_from: allow
+          vars:
+            ufw_comment_prefix: "a b"
+            ufw_allow_name: x
+            ufw_allow_rules: [{port: 80}]
+      rescue:
+        - name: Note that a prefix with a space was refused
+          ansible.builtin.set_fact:
+            refused_10: true
+
+    - name: Assert that all ten were refused
       ansible.builtin.assert:
         that:
           - refused_1 | default(false)
@@ -118,3 +145,5 @@
           - refused_6 | default(false)
           - refused_7 | default(false)
           - refused_8 | default(false)
+          - refused_9 | default(false)
+          - refused_10 | default(false)

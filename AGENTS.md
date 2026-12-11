@@ -2,7 +2,7 @@
 
 This is the Ansible role `lwojcik.debian_ufw`. It supports Debian 13 (trixie) and ansible-core 2.21 or newer. [README.md](README.md) describes how to use it.
 
-Entry point names, variable names, the comments of the rules it adds (`lwojcik:<owner>:...`) and the files installed on servers are the public interface. Treat renaming or removing any of them as a breaking change.
+Entry point names, variable names, the comments of the rules it adds (`<prefix>:<owner>:...`) and the files installed on servers are the public interface. Treat renaming or removing any of them as a breaking change.
 
 The role depends on no other role or collection. ufw is Debian's own; add to it, and change it only for what a variable asks for. `library/ufw_managed_rules.py` calls the `ufw` command, because `ufw` has quirks the community module does not handle: IPv4 and IPv6 rules are numbered in separate lists, and `insert` fails on an empty list.
 
