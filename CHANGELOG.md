@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.1
+
+### Fixes
+
+- Update the comment of a trusted address that already has a rule (#3)
+
 ## 0.1.0
 
 ### Features
