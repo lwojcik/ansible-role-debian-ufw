@@ -17,6 +17,7 @@
         ufw_allow_tcp_ports: [443]
         ufw_logging: "off"
         ufw_block_metadata: true
+        ufw_keep_log_martians: true
 
     - name: Open some more ports
       ansible.builtin.include_role:

@@ -26,6 +26,10 @@ argument_specs:
         description: What ufw logs to the kernel log. Empty keeps ufw's setting.
         choices: ["", "off", low, medium, high, full]
         default: ""
+      ufw_keep_log_martians:
+        type: bool
+        description: Stop ufw from setting log_martians to 0 at boot, so the system's sysctl settings stand.
+        default: false
       ufw_trusted_ips:
         type: list
         elements: str

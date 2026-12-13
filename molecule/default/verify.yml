@@ -41,6 +41,97 @@
         executable: /bin/bash
       changed_when: false
 
+    - name: Set log_martians as /etc/sysctl.d/ would, and reload ufw
+      ansible.builtin.shell: |
+        set -e
+        sysctl -q -w net.ipv4.conf.all.log_martians=1 net.ipv4.conf.default.log_martians=1
+        ufw reload >/dev/null
+        sysctl -n net.ipv4.conf.all.log_martians net.ipv4.conf.default.log_martians
+      register: kept_values
+      changed_when: false
+
+    - name: Read ufw's sysctl settings
+      ansible.builtin.command: cat /etc/ufw/sysctl.conf
+      register: kept_file
+      changed_when: false
+
+    - name: Assert that ufw leaves log_martians alone
+      ansible.builtin.assert:
+        that:
+          - kept_values.stdout_lines == ['1', '1']
+          - >-
+            kept_file.stdout_lines
+            | select('match', '#net/ipv4/conf/(all|default)/log_martians=0 # lwojcik') | length == 2
+
+    - name: Let ufw set log_martians again
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [203.0.113.5, "2001:db8::5"]
+        ufw_limit_tcp_ports: [59312]
+        ufw_allow_tcp_ports: [443]
+        ufw_logging: "off"
+        ufw_block_metadata: true
+
+    # dpkg lists a conffile only when it differs from the packaged one.
+    - name: Check the restored file against the package
+      ansible.builtin.shell: |
+        set -o pipefail
+        dpkg --verify ufw | { grep /etc/ufw/sysctl.conf || true; }
+        ufw reload >/dev/null
+        sysctl -n net.ipv4.conf.all.log_martians net.ipv4.conf.default.log_martians
+        stat -c %y /etc/ufw/sysctl.conf
+      args:
+        executable: /bin/bash
+      register: restored
+      changed_when: false
+
+    - name: Run the role again with the default
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [203.0.113.5, "2001:db8::5"]
+        ufw_limit_tcp_ports: [59312]
+        ufw_allow_tcp_ports: [443]
+        ufw_logging: "off"
+        ufw_block_metadata: true
+
+    - name: Read the file's time again
+      ansible.builtin.command: stat -c %y /etc/ufw/sysctl.conf
+      register: again
+      changed_when: false
+
+    - name: Assert that the file is restored, and a second run leaves it alone
+      ansible.builtin.assert:
+        that:
+          - restored.stdout_lines[:-1] == ['0', '0']
+          - again.stdout == restored.stdout_lines[-1]
+
+    - name: Comment out a line by hand
+      ansible.builtin.replace:
+        path: /etc/ufw/sysctl.conf
+        regexp: '^(net/ipv4/conf/all/log_martians=0)$'
+        replace: '#\1'
+
+    - name: Run the role with the default once more
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+      vars:
+        ufw_trusted_ips: [203.0.113.5, "2001:db8::5"]
+        ufw_limit_tcp_ports: [59312]
+        ufw_allow_tcp_ports: [443]
+        ufw_logging: "off"
+        ufw_block_metadata: true
+
+    - name: Read the line commented out by hand
+      ansible.builtin.command: grep -c '^#net/ipv4/conf/all/log_martians=0$' /etc/ufw/sysctl.conf
+      register: by_hand
+      changed_when: false
+
+    - name: Assert that a line commented out by hand stays
+      ansible.builtin.assert:
+        that: by_hand.stdout == '1'
+
     - name: Change the main lists, and empty the other
       ansible.builtin.include_role:
         name: lwojcik.debian_ufw

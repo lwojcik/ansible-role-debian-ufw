@@ -22,6 +22,23 @@
     - name: Set the policies and the log level
       ansible.builtin.include_tasks: policy.yml
 
+    # Only lines with the role's mark are restored, so lines commented out by hand stay that way.
+    - name: Set whether ufw sets log_martians
+      ansible.builtin.replace:
+        path: /etc/ufw/sysctl.conf
+        regexp: "{{ item.regexp }}"
+        replace: "{{ item.replace }}"
+      loop: "{{ [ufw_keep_log_martians | bool | ternary(comment_out, restore)] }}"
+      loop_control:
+        label: /etc/ufw/sysctl.conf
+      vars:
+        comment_out:
+          regexp: '^(net/ipv4/conf/(all|default)/log_martians=0)$'
+          replace: '#\1 # lwojcik.debian_ufw'
+        restore:
+          regexp: '^#(net/ipv4/conf/(all|default)/log_martians=0) # lwojcik\.debian_ufw$'
+          replace: '\1'
+
     - name: List the rules
       ansible.builtin.set_fact:
         ufw_main_rules: |-
