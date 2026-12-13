@@ -2,7 +2,8 @@
 driver:
   name: docker
 platforms:
-  - name: trixie
+  # Docker knows the container by this name alone, so no other project may use it.
+  - name: debian-ufw-trixie
     image: debian:trixie-slim
     dockerfile: Dockerfile.j2
     command: /lib/systemd/systemd
