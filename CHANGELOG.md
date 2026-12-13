@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.0
+
+### Features
+
+- Let ufw leave log_martians to the system's settings (#5)
+
 ## 0.1.1
 
 ### Fixes
