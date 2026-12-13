@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1
+
+### Fixes
+
+- Keep DNS to the metadata address open with ufw_block_metadata (#9)
+
 ## 0.2.0
 
 ### Features
