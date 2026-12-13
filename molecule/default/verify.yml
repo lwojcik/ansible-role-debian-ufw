@@ -28,6 +28,7 @@
           - first.stdout is search('8000:8100/udp\s+ALLOW IN')
           - first.stdout is search('5432/tcp\s+ALLOW IN\s+198\.51\.100\.0/24')
           - first.stdout is search('-A ufw-before-output -d 169\.254\.169\.254/32 -m owner ! --uid-owner 0 -j DROP')
+        fail_msg: "{{ first.stdout }}"
 
     - name: Assert that every trusted address comes before the rate limit
       ansible.builtin.shell: |

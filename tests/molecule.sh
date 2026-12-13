@@ -22,5 +22,7 @@ fi
 
 cd "$root"
 trap 'molecule destroy' EXIT
+# With --destroy=never, "molecule test" would reuse a container left by an earlier run.
+molecule destroy
 molecule test --destroy=never
 env -u ANSIBLE_CALLBACKS_ENABLED molecule side-effect
