@@ -11,6 +11,10 @@ ufw_default_routed: deny
 # (low), which logs every blocked packet, so a server on the internet logs a lot.
 ufw_logging: ""
 
+# ufw sets log_martians to 0 when it starts, over what /etc/sysctl.d/ says. true comments out those
+# two lines in /etc/ufw/sysctl.conf, so the system's own settings stand from the next boot.
+ufw_keep_log_martians: false
+
 # Addresses or networks allowed on every port, and never rate limited.
 ufw_trusted_ips: []
 
