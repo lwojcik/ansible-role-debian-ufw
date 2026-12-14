@@ -324,3 +324,30 @@
           - prefixed.stdout is search("comment 'corp:main:limit:in:tcp:22:-'")
           - prefixed.stdout is not search("comment 'ansible:main:limit")
           - prefixed.stdout is search("comment 'ansible:main:allow:in:tcp:9999:-'")
+
+    - name: Turn ufw off by hand
+      ansible.builtin.command: ufw disable
+      changed_when: true
+
+    - name: Preview a change with a check run
+      ansible.builtin.include_role:
+        name: lwojcik.debian_ufw
+        apply:
+          check_mode: true
+      vars:
+        ufw_default_incoming: reject
+
+    - name: Read the firewall and the policy after the check run
+      ansible.builtin.shell: |
+        ufw status
+        grep '^DEFAULT_INPUT_POLICY=' /etc/default/ufw
+      register: previewed
+      changed_when: false
+
+    - name: Assert that the check run saw that ufw is off, and changed nothing
+      ansible.builtin.assert:
+        that:
+          - ufw_status.stdout is search('Status:\s+inactive')
+          - previewed.stdout is search('Status:\s+inactive')
+          - previewed.stdout is search('DEFAULT_INPUT_POLICY="DROP"')
+        fail_msg: "{{ previewed.stdout }}"

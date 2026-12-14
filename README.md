@@ -22,6 +22,8 @@ Then `ansible-galaxy install -r requirements.yml`.
 
 Run it with `become: true`. The rules are in place before ufw is turned on, so SSH stays reachable.
 
+With `--check` on a server that does not have ufw yet, the role reports that it would be installed and skips the rest, which cannot be previewed without it.
+
 ```yaml
 - hosts: servers
   become: true
