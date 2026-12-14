@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2
+
+### Fixes
+
+- Make check mode work on a server without ufw (#12)
+
 ## 0.2.1
 
 ### Fixes
