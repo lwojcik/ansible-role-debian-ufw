@@ -26,7 +26,11 @@ scenario:
   test_sequence:
     - destroy
     - create
+    - prepare
+    # converge.yml with --check, on a server without ufw and then on one that is set up.
+    - check
     - converge
     - idempotence
+    - check
     - verify
     - destroy

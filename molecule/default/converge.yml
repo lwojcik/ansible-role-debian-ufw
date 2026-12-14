@@ -3,11 +3,6 @@
   hosts: all
   gather_facts: false
   tasks:
-    - name: Update the package lists
-      ansible.builtin.apt:
-        update_cache: true
-        cache_valid_time: 3600
-
     - name: Set up ufw
       ansible.builtin.include_role:
         name: lwojcik.debian_ufw

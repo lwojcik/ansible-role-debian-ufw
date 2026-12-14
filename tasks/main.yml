@@ -13,66 +13,81 @@
         fail_msg: This role supports Debian only.
         quiet: true
 
+    - name: Check the policies and the log level
+      ansible.builtin.assert:
+        that:
+          - ufw_default_incoming in ['allow', 'deny', 'reject']
+          - ufw_default_outgoing in ['allow', 'deny', 'reject']
+          - ufw_default_routed in ['allow', 'deny', 'reject']
+          - ufw_logging in ['', 'off', 'low', 'medium', 'high', 'full']
+        fail_msg: The policies are allow, deny or reject, and ufw_logging is off, low, medium, high or full.
+        quiet: true
+
     - name: Install ufw
       ansible.builtin.apt:
         name: ufw
         state: present
         install_recommends: false
+      register: ufw_package
 
-    - name: Set the policies and the log level
-      ansible.builtin.include_tasks: policy.yml
+    # A check run installs nothing, so what needs ufw cannot be previewed until it is there.
+    - name: Configure ufw
+      when: not (ansible_check_mode and ufw_package is changed)
+      block:
+        - name: Set the policies and the log level
+          ansible.builtin.include_tasks: policy.yml
 
-    # Only lines with the role's mark are restored, so lines commented out by hand stay that way.
-    - name: Set whether ufw sets log_martians
-      ansible.builtin.replace:
-        path: /etc/ufw/sysctl.conf
-        regexp: "{{ item.regexp }}"
-        replace: "{{ item.replace }}"
-      loop: "{{ [ufw_keep_log_martians | bool | ternary(comment_out, restore)] }}"
-      loop_control:
-        label: /etc/ufw/sysctl.conf
-      vars:
-        comment_out:
-          regexp: '^(net/ipv4/conf/(all|default)/log_martians=0)$'
-          replace: '#\1 # lwojcik.debian_ufw'
-        restore:
-          regexp: '^#(net/ipv4/conf/(all|default)/log_martians=0) # lwojcik\.debian_ufw$'
-          replace: '\1'
+        # Only lines with the role's mark are restored, so lines commented out by hand stay that way.
+        - name: Set whether ufw sets log_martians
+          ansible.builtin.replace:
+            path: /etc/ufw/sysctl.conf
+            regexp: "{{ item.regexp }}"
+            replace: "{{ item.replace }}"
+          loop: "{{ [ufw_keep_log_martians | bool | ternary(comment_out, restore)] }}"
+          loop_control:
+            label: /etc/ufw/sysctl.conf
+          vars:
+            comment_out:
+              regexp: '^(net/ipv4/conf/(all|default)/log_martians=0)$'
+              replace: '#\1 # lwojcik.debian_ufw'
+            restore:
+              regexp: '^#(net/ipv4/conf/(all|default)/log_martians=0) # lwojcik\.debian_ufw$'
+              replace: '\1'
 
-    - name: List the rules
-      ansible.builtin.set_fact:
-        ufw_main_rules: |-
-          {% set rules = [] %}
-          {% for port in ufw_limit_tcp_ports %}
-          {% set _ = rules.append({'rule': 'limit', 'port': port | string, 'proto': 'tcp'}) %}
-          {% endfor %}
-          {% for port in ufw_allow_tcp_ports %}
-          {% set _ = rules.append({'port': port | string, 'proto': 'tcp'}) %}
-          {% endfor %}
-          {% for port in ufw_allow_udp_ports %}
-          {% set _ = rules.append({'port': port | string, 'proto': 'udp'}) %}
-          {% endfor %}
-          {% if ufw_default_outgoing != 'allow' %}
-          {% for port in ufw_allow_out_tcp_ports %}
-          {% set _ = rules.append({'direction': 'out', 'port': port | string, 'proto': 'tcp'}) %}
-          {% endfor %}
-          {% for port in ufw_allow_out_udp_ports + [67, 547] %}
-          {% set _ = rules.append({'direction': 'out', 'port': port | string, 'proto': 'udp'}) %}
-          {% endfor %}
-          {% endif %}
-          {% for ip in ufw_trusted_ips %}
-          {% set _ = rules.append({'from_ip': ip, 'first': true}) %}
-          {% endfor %}
-          {{ rules }}
+        - name: List the rules
+          ansible.builtin.set_fact:
+            ufw_main_rules: |-
+              {% set rules = [] %}
+              {% for port in ufw_limit_tcp_ports %}
+              {% set _ = rules.append({'rule': 'limit', 'port': port | string, 'proto': 'tcp'}) %}
+              {% endfor %}
+              {% for port in ufw_allow_tcp_ports %}
+              {% set _ = rules.append({'port': port | string, 'proto': 'tcp'}) %}
+              {% endfor %}
+              {% for port in ufw_allow_udp_ports %}
+              {% set _ = rules.append({'port': port | string, 'proto': 'udp'}) %}
+              {% endfor %}
+              {% if ufw_default_outgoing != 'allow' %}
+              {% for port in ufw_allow_out_tcp_ports %}
+              {% set _ = rules.append({'direction': 'out', 'port': port | string, 'proto': 'tcp'}) %}
+              {% endfor %}
+              {% for port in ufw_allow_out_udp_ports + [67, 547] %}
+              {% set _ = rules.append({'direction': 'out', 'port': port | string, 'proto': 'udp'}) %}
+              {% endfor %}
+              {% endif %}
+              {% for ip in ufw_trusted_ips %}
+              {% set _ = rules.append({'from_ip': ip, 'first': true}) %}
+              {% endfor %}
+              {{ rules }}
 
-    - name: Add the rules
-      ufw_managed_rules:
-        prefix: "{{ ufw_comment_prefix }}"
-        owner: main
-        rules: "{{ ufw_main_rules }}"
+        - name: Add the rules
+          ufw_managed_rules:
+            prefix: "{{ ufw_comment_prefix }}"
+            owner: main
+            rules: "{{ ufw_main_rules }}"
 
-    - name: Set the rules ufw cannot express
-      ansible.builtin.include_tasks: raw_rules.yml
+        - name: Set the rules ufw cannot express
+          ansible.builtin.include_tasks: raw_rules.yml
 
-    - name: Turn the firewall on
-      ansible.builtin.include_tasks: enable.yml
+        - name: Turn the firewall on
+          ansible.builtin.include_tasks: enable.yml

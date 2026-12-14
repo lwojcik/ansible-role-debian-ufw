@@ -4,17 +4,22 @@
     argv: [ufw, status]
   register: ufw_status
   changed_when: false
+  # Only reads, and a check run needs the answer to preview the tasks below.
+  check_mode: false
 
 # The rules are in place before this, so SSH is allowed from the first moment.
+# "removes" holds whenever these run; with it, a check run reports them as changes.
 - name: Turn ufw on
   ansible.builtin.command:
     argv: [ufw, --force, enable]
+    removes: /usr/sbin/ufw
   when: "'Status: active' not in ufw_status.stdout"
   changed_when: true
 
 - name: Load the changed settings
   ansible.builtin.command:
     argv: [ufw, reload]
+    removes: /usr/sbin/ufw
   when:
     - "'Status: active' in ufw_status.stdout"
     - >-
@@ -26,6 +31,7 @@
 - name: Empty Docker's chain when it is no longer managed
   ansible.builtin.command:
     argv: [iptables, -F, DOCKER-USER]
+    removes: /usr/sbin/ufw
   register: ufw_docker_flush
   when: ufw_raw_docker is changed and not ufw_docker | bool
   changed_when: ufw_docker_flush.rc == 0
