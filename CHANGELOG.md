@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.3
+
+### Refactoring
+
+- Leave the check of the policies and the log level to the argument specs (#15)
+
 ## 0.2.2
 
 ### Fixes
